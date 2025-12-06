@@ -6,14 +6,22 @@ import {
     Response,
     urlencoded,
 } from "express";
+import { createClient } from "redis";
+import { createAdapter } from "@socket.io/redis-adapter";
+import { Server } from "socket.io";
 import compression from "compression";
-import cookierSession from "cookie-session";
+import cookieSession from "cookie-session";
 import cors from "cors";
 import helmet from "helmet";
 import hpp from "hpp";
 import http from "http";
 import HTTP_STATUS from "http-status-codes";
 import "express-async-errors";
+
+import { config } from "./config";
+import applicationRoutes from "./routes";
+
+const SERVER_PORT = 5000;
 
 export class ChattyServer {
     private app: Application;
@@ -37,11 +45,11 @@ export class ChattyServer {
 
     private securityMiddleware(app: Application): void {
         app.use(
-            cookierSession({
-                keys: ["test1", "test2"],
+            cookieSession({
+                keys: [config.SECRET_KEY_ONE!, config.SECRET_KEY_TWO!],
                 maxAge: 24 * 7 * 3600000,
                 name: "session",
-                secure: false,
+                secure: config.NODE_ENV !== "development",
             })
         );
         app.use(hpp());
@@ -51,7 +59,7 @@ export class ChattyServer {
                 credentials: true,
                 methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
                 optionsSuccessStatus: 200,
-                origin: "*",
+                origin: config.CLIENT_URL,
             })
         )
     }
@@ -62,13 +70,48 @@ export class ChattyServer {
         app.use(urlencoded({ extended: true, limit: "50mb" }));
     }
 
-    private routeMiddleware(app: Application): void {}
+    private routeMiddleware(app: Application): void {
+        applicationRoutes(app);
+    }
 
     private globalErrorHandler(app: Application): void {}
 
-    private startServer(app: Application): void {}
+    private async startServer(app: Application): Promise<void> {
+        try {
+            const httpServer: http.Server = new http.Server(app);
+            const socketIO: Server = await this.createSocketIO(httpServer);
 
-    private createSocketIO(httpServer: http.Server): void {}
+            this.startHttpServer(httpServer);
+            this.socketIOConnections(socketIO);
+        } catch (error) {
+            console.log(error);
+        }
+    }
 
-    private startHttpServer(httpServer: http.Server): void {}
+    private async createSocketIO(httpServer: http.Server): Promise<Server> {
+        const io: Server = new Server(httpServer, {
+            cors: {
+                methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+                origin: config.CLIENT_URL,
+            }
+        });
+        const pubClient = createClient({ url: config.REDIS_HOST });
+        const subClient = pubClient.duplicate();
+
+        await Promise.all([pubClient.connect(), subClient.connect()]);
+
+        io.adapter(createAdapter(pubClient, subClient));
+
+        return io;
+    }
+
+    private startHttpServer(httpServer: http.Server): void {
+        console.log(`Server has started with process ${process.pid}`);
+
+        httpServer.listen(SERVER_PORT, () => {
+            console.log(`Server running on port ${SERVER_PORT}`);
+        });
+    }
+
+    private socketIOConnections(io: Server): void {}
 }
