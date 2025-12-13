@@ -1,24 +1,24 @@
-import express, { Express } from "express";
+import express, { Express } from 'express';
 
-import { ChattyServer } from "./setupServer";
-import { config } from "./config";
-import databaseConnection from "./setupDatabase";
+import { ChattyServer } from './setupServer';
+import { config } from './config';
+import databaseConnection from './setupDatabase';
 
 class Application {
-    public initialize(): void {
-        this.loadConfig();
-        
-        databaseConnection();
+  public initialize(): void {
+    this.loadConfig();
 
-        const app: Express = express();
-        const server: ChattyServer = new ChattyServer(app);
+    databaseConnection();
 
-        server.start();
-    }
+    const app: Express = express();
+    const server: ChattyServer = new ChattyServer(app);
 
-    private loadConfig(): void {
-        config.validateConfig();
-    }
+    server.start();
+  }
+
+  private loadConfig(): void {
+    config.validateConfig();
+  }
 }
 
 const application: Application = new Application();
