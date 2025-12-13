@@ -12,9 +12,9 @@ import HTTP_STATUS from 'http-status-codes';
 import Logger from 'bunyan';
 import 'express-async-errors';
 
-import { config } from './config';
-import { CustomError, IErrorResponse } from './shared/globals/helpers/error-handler';
-import applicationRoutes from './routes';
+import { config } from '@root/config';
+import { CustomError, IErrorResponse } from '@global/helpers/error-handler';
+import applicationRoutes from '@root/routes';
 
 const SERVER_PORT = 5000;
 const log: Logger = config.createLogger('server');
@@ -125,5 +125,7 @@ export class ChattyServer {
     });
   }
 
-  private socketIOConnections(io: Server): void {}
+  private socketIOConnections(io: Server): void {
+    log.info('socketIOConnections');
+  }
 }
